@@ -13,7 +13,7 @@ how their price moves.
 
 - `src/lib/ingredients.ts`: a fixed catalogue of ingredients, each with search terms and match rules.
 - `src/lib/fetchCatalogue.ts`: searches the [AZ Labs Grocery Data API](https://azlabs.ai) for that list only,
-  server-side, at most every six hours. Visitor traffic does not use API quota.
+  server-side. Each search is cached for six hours, so visitor traffic does not use API quota.
 - `src/lib/match.ts`: reads pack sizes, rejects wrong products and implausibly cheap listings.
 - `src/lib/plan.ts`: rounds to whole packs, compares shops, fits the week to the budget. Runs in the browser.
 - `src/data/snapshot.json`: saved prices used, and labelled as such, if the API is unavailable.
