@@ -12,6 +12,7 @@ type Options = {
   /** Stop starting new searches after this long. */
   budgetMs?: number;
   timeoutMs?: number;
+  onFailure?: () => void;
 };
 
 /**
@@ -19,7 +20,7 @@ type Options = {
  * Searches run a few at a time: large bursts of live searches time out.
  */
 export async function fetchCatalogue(apiKey: string, marketId: MarketId, options: Options = {}): Promise<Catalogue> {
-  const { fallback, init, budgetMs = 5 * 60_000, timeoutMs = 25_000 } = options;
+  const { fallback, init, budgetMs = 5 * 60_000, timeoutMs = 25_000, onFailure } = options;
   const market = MARKETS[marketId];
   const offers: Catalogue["offers"] = {};
   const stores = market.stores.map((s) => s.id).join(",");
@@ -49,6 +50,7 @@ export async function fetchCatalogue(apiKey: string, marketId: MarketId, options
         }
       } catch (error) {
         failed.add(item.id);
+        onFailure?.();
         console.warn(`${marketId} price search failed for ${item.id}:`, (error as Error).message);
       }
     }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { amount, money, when } from "@/lib/format";
 import { localise, MARKETS, storeName } from "@/lib/markets";
 import {
@@ -20,14 +20,22 @@ const PANTRY = ["oil", "curry", "rice", "maize", "onions"];
 
 export type Mode = "one" | "two" | "split";
 
-export function Planner({ catalogue }: { catalogue: Catalogue }) {
-  const market = MARKETS[catalogue.market];
+export function Planner({ saved }: { saved: Catalogue }) {
+  const [catalogue, setCatalogue] = useState(saved);
+  const [checking, setChecking] = useState(true);
+  // Once someone has chosen anything, new prices must not reshuffle their week.
+  const touched = useRef(false);
+  const market = MARKETS[saved.market];
   const cash = (value: number) => money(value, market);
   const ingredients = useMemo(() => new Map(market.ingredients.map((i) => [i.id, i])), [market]);
-  const [settings, setSettings] = useState<Settings>(() => ({
+  const [settings, setAll] = useState<Settings>(() => ({
     market: market.id, people: market.people, budget: market.budget.start, diet: "any", have: [],
-    meals: planWeek(catalogue, market.people, market.budget.start, "any"),
+    meals: planWeek(saved, market.people, market.budget.start, "any"),
   }));
+  const setSettings = (next: Settings) => {
+    touched.current = true;
+    setAll(next);
+  };
   const [mode, setMode] = useState<Mode>("two");
   const [seed, setSeed] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
@@ -38,12 +46,30 @@ export function Planner({ catalogue }: { catalogue: Catalogue }) {
   useEffect(() => {
     const shared = decodeSettings(window.location.search);
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (shared?.market === market.id) setSettings(shared);
+    if (shared?.market === market.id) {
+      touched.current = true;
+      setAll(shared);
+    }
     setReady(true);
   }, [market.id]);
 
   useEffect(() => {
-    if (ready) window.history.replaceState(null, "", `?${encodeSettings(settings)}`);
+    const abort = new AbortController();
+    fetch(`/api/prices/${market.id}`, { signal: abort.signal })
+      .then((res) => (res.ok ? (res.json() as Promise<Catalogue>) : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((live) => {
+        setCatalogue(live);
+        if (!touched.current) setAll((s) => ({ ...s, meals: planWeek(live, s.people, s.budget, s.diet, 0, s.have) }));
+        setChecking(false);
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setChecking(false);
+      });
+    return () => abort.abort();
+  }, [market.id]);
+
+  useEffect(() => {
+    if (ready && touched.current) window.history.replaceState(null, "", `?${encodeSettings(settings)}`);
   }, [settings, ready]);
 
   const view = useMemo(() => {
@@ -233,7 +259,9 @@ export function Planner({ catalogue }: { catalogue: Catalogue }) {
 
       <footer className="mt-10 border-t border-line pt-4 text-sm text-muted">
         <p>
-          {catalogue.source === "live" ? `Prices fetched ${when(catalogue.fetchedAt, market)}.` : `Live prices are unavailable, so these were saved ${when(catalogue.fetchedAt, market)}.`}{" "}
+          {catalogue.source === "live"
+            ? `Prices fetched ${when(catalogue.fetchedAt, market)}.`
+            : `${checking ? "Checking live prices. Showing" : "Live prices are unavailable, so these are"} prices saved ${when(catalogue.fetchedAt, market)}.`}{" "}
           {market.where} Delivery fees, loyalty discounts, multi-buy deals and sales tax are not included.
           Product photos belong to their retailers. Check the label for allergens.
         </p>
