@@ -1,30 +1,32 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { amount, rand, wholeRand, when } from "@/lib/format";
-import { INGREDIENTS } from "@/lib/ingredients";
+import { amount, money, when } from "@/lib/format";
+import { localise, MARKETS, storeName } from "@/lib/markets";
 import {
-  basket, bestOneShop, bestTwoShops, decodeSettings, encodeSettings, oneShop, planWeek, recipe,
+  available, basket, bestOneShop, bestTwoShops, decodeSettings, encodeSettings, oneShop, planWeek, recipe,
   shoppingList, swaps, weekCost, type Settings,
 } from "@/lib/plan";
-import { allowed, RECIPES, type Diet } from "@/lib/recipes";
-import { STORES, type Catalogue, type StoreId } from "@/lib/types";
+import type { Diet } from "@/lib/recipes";
+import type { Catalogue } from "@/lib/types";
 import { Saved } from "./Saved";
 import { Slip } from "./Slip";
+import { Thumb } from "./Thumb";
 
-const INGREDIENT_NAMES = Object.fromEntries(INGREDIENTS.map((i) => [i.id, i.name]));
-const INGREDIENT_UNITS = Object.fromEntries(INGREDIENTS.map((i) => [i.id, i.unit]));
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DIETS: [Diet, string][] = [["any", "Everything"], ["no-red-meat", "No red meat"], ["vegetarian", "Vegetarian"]];
-const PANTRY = [["oil", "Oil"], ["curry", "Curry powder"], ["rice", "Rice"], ["maize", "Maize meal"], ["onions", "Onions"]];
-export const storeName = (id: StoreId) => STORES.find((s) => s.id === id)!.name;
+const PANTRY = ["oil", "curry", "rice", "maize", "onions"];
 
 export type Mode = "one" | "two" | "split";
 
 export function Planner({ catalogue }: { catalogue: Catalogue }) {
+  const market = MARKETS[catalogue.market];
+  const cash = (value: number) => money(value, market);
+  const ingredients = useMemo(() => new Map(market.ingredients.map((i) => [i.id, i])), [market]);
   const [settings, setSettings] = useState<Settings>(() => ({
-    people: 4, budget: 900, diet: "any", have: [],
-    meals: planWeek(catalogue, 4, 900, "any"),
+    market: market.id, people: market.people, budget: market.budget.start, diet: "any", have: [],
+    meals: planWeek(catalogue, market.people, market.budget.start, "any"),
   }));
   const [mode, setMode] = useState<Mode>("two");
   const [seed, setSeed] = useState(0);
@@ -36,9 +38,9 @@ export function Planner({ catalogue }: { catalogue: Catalogue }) {
   useEffect(() => {
     const shared = decodeSettings(window.location.search);
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (shared) setSettings(shared);
+    if (shared?.market === market.id) setSettings(shared);
     setReady(true);
-  }, []);
+  }, [market.id]);
 
   useEffect(() => {
     if (ready) window.history.replaceState(null, "", `?${encodeSettings(settings)}`);
@@ -46,14 +48,14 @@ export function Planner({ catalogue }: { catalogue: Catalogue }) {
 
   const view = useMemo(() => {
     const list = shoppingList(settings.meals, settings.people, settings.have);
-    const all = STORES.map((s) => s.id);
+    const all = market.stores.map((s) => s.id);
     const split = basket(catalogue, list, all);
     const options = oneShop(catalogue, list);
     const one = bestOneShop(options);
     const two = bestTwoShops(catalogue, list);
     const dearest = options[options.length - 1];
     return { split, options, one, two, dearest, swaps: swaps(catalogue, settings) };
-  }, [catalogue, settings]);
+  }, [catalogue, market, settings]);
 
   const chosen = mode === "one" ? view.one : mode === "two" ? view.two : view.split;
   const difference = settings.budget - chosen.total;
@@ -68,7 +70,7 @@ export function Planner({ catalogue }: { catalogue: Catalogue }) {
   const setMeal = (slot: number, id: string) => setSettings({ ...settings, meals: settings.meals.with(slot, id) });
 
   const share = async () => {
-    const url = `${window.location.origin}/?${encodeSettings(settings)}`;
+    const url = `${window.location.origin}${market.path}?${encodeSettings(settings)}`;
     try {
       if (navigator.share) await navigator.share({ title: "Our week of dinners", url });
       else await navigator.clipboard.writeText(url);
@@ -83,7 +85,15 @@ export function Planner({ catalogue }: { catalogue: Catalogue }) {
     <div className="mx-auto max-w-6xl px-4 pb-28 lg:pb-10">
       <header className="flex items-center justify-between py-4">
         <p className="text-xl font-bold tracking-tight">Basket<span className="text-accent">wise</span></p>
-        <a href="https://azlabs.ai" className="text-sm text-muted hover:text-ink">by AZ Labs</a>
+        <nav aria-label="Country" className="flex gap-1">
+          {Object.values(MARKETS).map((m) => (
+            <Link key={m.id} href={m.path} aria-current={m.id === market.id ? "page" : undefined}
+              className={`btn px-3 ${m.id === market.id ? "border-accent bg-accent text-on-accent" : "text-muted"}`}>
+              <abbr title={m.label} className="no-underline">{m.id === "gb" ? "UK" : m.country}</abbr>
+              <span className="hidden text-xs font-normal sm:inline">{m.currency}</span>
+            </Link>
+          ))}
+        </nav>
       </header>
 
       <section className="py-4 sm:py-8">
@@ -91,8 +101,7 @@ export function Planner({ catalogue }: { catalogue: Catalogue }) {
           Seven dinners, one budget, and the cheapest place to buy them.
         </h1>
         <p className="mt-3 max-w-2xl text-muted sm:text-lg">
-          Real shelf prices from Pick n Pay, Checkers, Shoprite and Woolworths in Cape Town.
-          No account needed.
+          {market.intro} No account needed.
         </p>
       </section>
 
@@ -107,9 +116,9 @@ export function Planner({ catalogue }: { catalogue: Catalogue }) {
         </div>
         <label className="block">
           <span className="mb-1 flex justify-between text-sm font-semibold">
-            Dinner budget for the week <output className="tabular">{wholeRand(settings.budget)}</output>
+            Dinner budget for the week <output className="tabular">{money(settings.budget, market, true)}</output>
           </span>
-          <input type="range" min={150} max={3000} step={50} value={settings.budget} onChange={(e) => replan({ budget: Number(e.target.value) })} className="h-11 w-full accent-(--accent)" />
+          <input type="range" min={market.budget.min} max={market.budget.max} step={market.budget.step} value={settings.budget} onChange={(e) => replan({ budget: Number(e.target.value) })} className="h-11 w-full accent-(--accent)" />
         </label>
         <fieldset>
           <legend className="mb-1 text-sm font-semibold">We eat</legend>
@@ -123,7 +132,8 @@ export function Planner({ catalogue }: { catalogue: Catalogue }) {
         <fieldset className="sm:col-span-3">
           <legend className="mb-1 text-sm font-semibold">Already in the cupboard</legend>
           <div className="flex flex-wrap gap-2">
-            {PANTRY.map(([id, label]) => {
+            {PANTRY.filter((id) => ingredients.has(id)).map((id) => {
+              const label = ingredients.get(id)!.name;
               const on = settings.have.includes(id);
               return (
                 <button key={id} aria-pressed={on} className={`btn ${on ? "border-accent text-accent" : "text-muted"}`}
@@ -138,9 +148,9 @@ export function Planner({ catalogue }: { catalogue: Catalogue }) {
 
       <p role="status" key={`${mode}-${chosen.total}`} className={`flash mt-4 rounded-2xl p-4 text-lg font-semibold ${difference >= 0 ? "bg-save-bg text-save" : "card text-error"}`}>
         {difference >= 0
-          ? `This week costs ${rand(chosen.total)}, ${rand(difference)} under budget.`
-          : `This week costs ${rand(chosen.total)}, ${rand(-difference)} over budget. Try a swap below or raise the budget.`}
-        {saving > 1 && <span className="block text-sm font-normal">That is {rand(saving)} less than buying the same dinners mainly at {storeName(view.dearest.store)}.</span>}
+          ? `This week costs ${cash(chosen.total)}, ${cash(difference)} under budget.`
+          : `This week costs ${cash(chosen.total)}, ${cash(-difference)} over budget. Try a swap below or raise the budget.`}
+        {saving > 1 && <span className="block text-sm font-normal">That is {cash(saving)} less than buying the same dinners mainly at {storeName(market, view.dearest.store)}.</span>}
       </p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_420px]">
@@ -156,6 +166,10 @@ export function Planner({ catalogue }: { catalogue: Catalogue }) {
             <ol className="space-y-2">
               {settings.meals.map((id, slot) => {
                 const meal = recipe(id)!;
+                const photos = [...shoppingList([id], settings.people)]
+                  .map(([ingredient, q]) => view.split.lines.find((l) => l.ingredient.id === ingredient)?.offer.image ?? basket(catalogue, new Map([[ingredient, q]]), market.stores.map((s) => s.id)).lines[0]?.offer.image)
+                  .filter(Boolean)
+                  .slice(0, 5);
                 const cost = weekCost(catalogue, settings.meals, settings.people, settings.have)
                   - weekCost(catalogue, settings.meals.toSpliced(slot, 1), settings.people, settings.have);
                 return (
@@ -163,25 +177,26 @@ export function Planner({ catalogue }: { catalogue: Catalogue }) {
                     <button className="flex w-full cursor-pointer items-start gap-3 text-left" aria-expanded={open === slot} onClick={() => setOpen(open === slot ? null : slot)}>
                       <span className="w-10 pt-0.5 text-sm font-bold text-accent">{DAYS[slot]}</span>
                       <span className="flex-1">
-                        <span className="block font-semibold">{meal.name}</span>
-                        <span className="block text-sm text-muted">{meal.blurb} {meal.minutes} min.</span>
+                        <span className="block font-semibold">{localise(meal.name, market)}</span>
+                        <span className="block text-sm text-muted">{localise(meal.blurb, market)} {meal.minutes} min.</span>
+                        <span aria-hidden className="mt-2 flex gap-1.5">{photos.map((src) => <Thumb key={src} src={src} className="size-10 sm:size-12" />)}</span>
                       </span>
                       <span className="tabular text-right text-sm font-semibold" title="What this dinner adds to the week's shop">
-                        +{wholeRand(cost)}
+                        +{money(cost, market, true)}
                         <span className="block text-xs font-normal text-muted">{open === slot ? "close" : "details"}</span>
                       </span>
                     </button>
                     {open === slot && (
                       <div className="mt-3 border-t border-line pt-3 text-sm">
-                        <p>{meal.steps}</p>
+                        <p>{localise(meal.steps, market)}</p>
                         <p className="mt-2 text-muted">
-                          {[...shoppingList([id], settings.people)].map(([ingredient, q]) => `${INGREDIENT_NAMES[ingredient]} ${amount(q, INGREDIENT_UNITS[ingredient])}`).join(" · ")}
+                          {[...shoppingList([id], settings.people)].map(([ingredient, q]) => `${ingredients.get(ingredient)?.name} ${amount(q, ingredients.get(ingredient)!.unit, market)}`).join(" · ")}
                         </p>
                         <label className="mt-3 block">
                           <span className="mb-1 block font-semibold">Change this dinner</span>
                           <select className="field" value={id} onChange={(e) => setMeal(slot, e.target.value)}>
-                            {RECIPES.filter((r) => allowed(r, settings.diet)).map((r) => (
-                              <option key={r.id} value={r.id} disabled={r.id !== id && settings.meals.includes(r.id)}>{r.name}</option>
+                            {available(catalogue, settings.diet).map((r) => (
+                              <option key={r.id} value={r.id} disabled={r.id !== id && settings.meals.includes(r.id)}>{localise(r.name, market)}</option>
                             ))}
                           </select>
                         </label>
@@ -200,8 +215,8 @@ export function Planner({ catalogue }: { catalogue: Catalogue }) {
                 {view.swaps.map((swap) => (
                   <li key={swap.slot} className="flex flex-wrap items-center justify-between gap-2 py-3">
                     <p className="text-sm">
-                      {DAYS[swap.slot]}: <s className="text-muted">{swap.from.name}</s> → <strong>{swap.to.name}</strong>
-                      <span className="block font-semibold text-save">Saves about {wholeRand(swap.saving)}</span>
+                      {DAYS[swap.slot]}: <s className="text-muted">{localise(swap.from.name, market)}</s> → <strong>{localise(swap.to.name, market)}</strong>
+                      <span className="block font-semibold text-save">Saves about {money(swap.saving, market, true)}</span>
                     </p>
                     <button className="btn" onClick={() => setMeal(swap.slot, swap.to.id)}>Swap</button>
                   </li>
@@ -213,20 +228,20 @@ export function Planner({ catalogue }: { catalogue: Catalogue }) {
           <Saved catalogue={catalogue} settings={settings} total={view.two.total} onOpen={setSettings} />
         </div>
 
-        <Slip mode={mode} onMode={setMode} chosen={chosen} view={view} />
+        <Slip market={market} mode={mode} onMode={setMode} chosen={chosen} view={view} />
       </div>
 
       <footer className="mt-10 border-t border-line pt-4 text-sm text-muted">
         <p>
-          {catalogue.source === "live" ? `Prices fetched ${when(catalogue.fetchedAt)}.` : `Live prices are unavailable, so these were saved ${when(catalogue.fetchedAt)}.`}{" "}
-          Reference shelf prices from Pick n Pay Claremont, Checkers Sixty60 Rondebosch, Shoprite Athlone and Woolworths Western Cape.
-          Your branch may differ. Delivery fees, loyalty discounts and multi-buy deals are not included. Check the label for allergens.
+          {catalogue.source === "live" ? `Prices fetched ${when(catalogue.fetchedAt, market)}.` : `Live prices are unavailable, so these were saved ${when(catalogue.fetchedAt, market)}.`}{" "}
+          {market.where} Delivery fees, loyalty discounts, multi-buy deals and sales tax are not included.
+          Product photos belong to their retailers. Check the label for allergens.
         </p>
         <p className="mt-2">Powered by the <a className="underline" href="https://azlabs.ai">AZ Labs Grocery Data API</a>. Basketwise is not affiliated with any retailer.</p>
       </footer>
 
       <a href="#slip" className="fixed inset-x-3 bottom-3 z-10 flex items-center justify-between rounded-2xl bg-accent px-5 py-3 font-semibold text-on-accent shadow-lg lg:hidden">
-        <span>See shopping list</span><span className="tabular">{rand(chosen.total)}</span>
+        <span>See shopping list</span><span className="tabular">{cash(chosen.total)}</span>
       </a>
     </div>
   );

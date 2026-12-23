@@ -1,25 +1,42 @@
-import { INGREDIENTS } from "./ingredients.ts";
+import { MARKETS, type MarketId } from "./markets.ts";
 import { dropOutliers, toOffer, type ApiProduct } from "./match.ts";
-import { STORES, type Catalogue, type StoreId } from "./types.ts";
+import type { Catalogue, Offer } from "./types.ts";
 
 const BASE = "https://azlabs.ai/api/v1/grocery/search";
 
-/** One search per query term (one API credit each). Server-side only. */
-export async function fetchCatalogue(apiKey: string): Promise<Catalogue> {
+type Options = {
+  /** Offers to use for an ingredient whose search fails. */
+  fallback?: Catalogue;
+  /** Extra fetch settings, such as Next's cache lifetime. */
+  init?: RequestInit;
+  /** Stop starting new searches after this long. */
+  budgetMs?: number;
+  timeoutMs?: number;
+};
+
+/**
+ * One search per query term (one API credit each). Server-side only.
+ * Searches run a few at a time: large bursts of live searches time out.
+ */
+export async function fetchCatalogue(apiKey: string, marketId: MarketId, options: Options = {}): Promise<Catalogue> {
+  const { fallback, init, budgetMs = 5 * 60_000, timeoutMs = 25_000 } = options;
+  const market = MARKETS[marketId];
   const offers: Catalogue["offers"] = {};
-  const stores = STORES.map((s) => s.id).join(",");
-  const queue = INGREDIENTS.flatMap((item) => item.queries.map((query) => ({ item, query })));
-  let failed = 0;
+  const stores = market.stores.map((s) => s.id).join(",");
+  const queue = market.ingredients.flatMap((item) => item.queries.map((query) => ({ item, query })));
+  const failed = new Set<string>();
+  const deadline = Date.now() + budgetMs;
 
   async function worker() {
     for (let job = queue.shift(); job; job = queue.shift()) {
       const { item, query } = job;
-      const url = `${BASE}?${new URLSearchParams({ q: query, country: "ZA", store: stores })}`;
+      const url = `${BASE}?${new URLSearchParams({ q: query, country: market.country, store: stores, ...(market.postcode && { postcode: market.postcode }) })}`;
       try {
+        if (Date.now() > deadline) throw new Error("out of time");
         const res = await fetch(url, {
+          ...init,
           headers: { Authorization: `Bearer ${apiKey}` },
-          cache: "no-store",
-          signal: AbortSignal.timeout(20_000),
+          signal: AbortSignal.timeout(timeoutMs),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as { products: ApiProduct[] };
@@ -27,19 +44,25 @@ export async function fetchCatalogue(apiKey: string): Promise<Catalogue> {
         for (const product of data.products) {
           const offer = toOffer(product, item);
           if (!offer) continue;
-          const list = (byStore[product.store as StoreId] ??= []);
+          const list: Offer[] = (byStore[product.store] ??= []);
           if (!list.some((o) => o.name === offer.name)) list.push(offer);
         }
       } catch (error) {
-        failed += 1;
-        console.warn(`price search failed for ${item.id}:`, (error as Error).message);
+        failed.add(item.id);
+        console.warn(`${marketId} price search failed for ${item.id}:`, (error as Error).message);
       }
     }
   }
 
-  await Promise.all(Array.from({ length: 6 }, worker));
-  // A partial catalogue would silently distort totals, so fail and use the saved one.
-  if (failed > 2) throw new Error(`${failed} price searches failed`);
+  await Promise.all(Array.from({ length: 3 }, worker));
   Object.values(offers).forEach(dropOutliers);
-  return { fetchedAt: new Date().toISOString(), source: "live", offers };
+
+  // Without a fallback a partial catalogue would silently distort totals.
+  if (!fallback) {
+    if (failed.size > 2) throw new Error(`${failed.size} ingredients could not be priced`);
+  } else {
+    for (const id of failed) if (fallback.offers[id]) offers[id] = fallback.offers[id];
+    if (failed.size > market.ingredients.length / 2) return { ...fallback, source: "saved" };
+  }
+  return { market: marketId, fetchedAt: new Date().toISOString(), source: "live", offers };
 }

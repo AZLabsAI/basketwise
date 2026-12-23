@@ -1,25 +1,39 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import snapshot from "../data/snapshot.json" with { type: "json" };
-import { INGREDIENTS } from "./ingredients.ts";
+import gb from "../data/snapshot-gb.json" with { type: "json" };
+import us from "../data/snapshot-us.json" with { type: "json" };
+import za from "../data/snapshot-za.json" with { type: "json" };
+import { INGREDIENTS_BY_MARKET } from "./ingredients.ts";
+import { MARKETS, type MarketId } from "./markets.ts";
 import { dropOutliers, parseSize, toOffer } from "./match.ts";
-import { basket, bestOneShop, bestTwoShops, decodeSettings, encodeSettings, oneShop, planWeek, shoppingList, weekCost } from "./plan.ts";
+import { available, basket, bestOneShop, bestTwoShops, decodeSettings, encodeSettings, oneShop, planWeek, shoppingList, weekCost } from "./plan.ts";
 import { allowed, RECIPES } from "./recipes.ts";
-import { STORES, type Catalogue } from "./types.ts";
+import type { Catalogue } from "./types.ts";
 
-const catalogue = snapshot as unknown as Catalogue;
-const find = (id: string) => INGREDIENTS.find((i) => i.id === id)!;
+const catalogues = { us, gb, za } as unknown as Record<MarketId, Catalogue>;
+const find = (market: MarketId, id: string) => INGREDIENTS_BY_MARKET[market].find((i) => i.id === id)!;
 
-test("reads pack sizes", () => {
+test("reads metric, US and count pack sizes", () => {
   assert.equal(parseSize("Rice 2kg", "g"), 2000);
   assert.equal(parseSize("Milk 2 L", "ml"), 2000);
   assert.equal(parseSize("Eggs 2 x 18 pk", "each"), 36);
+  assert.equal(parseSize("Whole Milk - 1gal", "ml"), 3785);
+  assert.equal(parseSize("Milk 4 Pints", "ml"), 2272);
+  assert.equal(Math.round(parseSize("Spaghetti - 16oz", "g")!), 454);
+  assert.equal(Math.round(parseSize("Vegetable Oil - 48 fl oz", "ml")!), 1419);
+  assert.equal(parseSize("Large Eggs - 12ct/ 1dz", "each"), 12);
 });
 
-test("per-kg meat is priced per kilogram and size ranges are rejected", () => {
-  const offer = toOffer({ store: "checkers", name: "Chicken Thighs & Drumsticks Per KG (800g - 1000g)", price: 85 }, find("chicken"));
-  assert.equal(offer?.size, 1000);
-  assert.equal(toOffer({ store: "checkers", name: "Lean Beef Mince (450g - 650g)", price: 180 }, find("mince")), null);
+test("meat priced by weight uses the weight it is priced by", () => {
+  const perKg = toOffer({ store: "checkers", name: "Chicken Thighs & Drumsticks Per KG (800g - 1000g)", price: 85 }, find("za", "chicken"));
+  assert.equal(perKg?.size, 1000);
+  const perLb = toOffer({ store: "us_wholefoods", name: "Chicken Drumsticks", price: 3.99, size: "lb" }, find("us", "chicken"));
+  assert.equal(perLb?.size, 453.6);
+  assert.equal(toOffer({ store: "checkers", name: "Lean Beef Mince (450g - 650g)", price: 180 }, find("za", "mince")), null);
+});
+
+test("pork never gets into a basket", () => {
+  assert.equal(toOffer({ store: "us_target", name: "Baked Beans with Bacon - 28oz", price: 3 }, find("us", "bakedbeans")), null);
 });
 
 test("implausibly cheap listings are dropped", () => {
@@ -29,44 +43,42 @@ test("implausibly cheap listings are dropped", () => {
   assert.deepEqual(byStore.a.map((o) => o.price), [120]);
 });
 
-test("every recipe ingredient exists and has a price somewhere", () => {
-  for (const r of RECIPES) {
-    for (const id of Object.keys(r.per)) {
-      assert.ok(find(id), `${r.id} uses unknown ${id}`);
-      assert.ok(Object.values(catalogue.offers[id] ?? {}).flat().length, `no price for ${id}`);
+for (const market of Object.values(MARKETS)) {
+  const catalogue = catalogues[market.id];
+  const stores = market.stores.map((s) => s.id);
+
+  test(`${market.id}: nearly every listing has a photo`, () => {
+    const offers = Object.values(catalogue.offers).flatMap((byStore) => Object.values(byStore).flat());
+    assert.ok(offers.filter((o) => o?.image).length / offers.length > 0.9);
+  });
+
+  test(`${market.id}: every diet has at least seven dinners`, () => {
+    for (const diet of ["any", "no-red-meat", "vegetarian"] as const) {
+      assert.ok(available(catalogue, diet).length >= 7, `${diet}: ${available(catalogue, diet).length}`);
     }
-  }
-});
+  });
 
-test("there is enough choice for every diet", () => {
-  for (const diet of ["any", "no-red-meat", "vegetarian"] as const) {
-    assert.ok(RECIPES.filter((r) => allowed(r, diet)).length >= 9);
-  }
-});
-
-test("packs round up and the split basket is never dearer than one shop", () => {
-  const meals = planWeek(catalogue, 4, 900, "any");
-  const list = shoppingList(meals, 4);
-  const split = basket(catalogue, list, STORES.map((s) => s.id));
-  for (const line of split.lines) assert.ok(line.packs * line.offer.size >= line.needed - 1e-6);
-  const single = bestOneShop(oneShop(catalogue, list));
-  assert.ok(split.total <= bestTwoShops(catalogue, list).total);
-  assert.ok(split.total <= single.total);
-});
-
-test("the planner returns seven distinct dinners within budget and diet", () => {
-  for (const diet of ["any", "no-red-meat", "vegetarian"] as const) {
-    for (let seed = 0; seed < 6; seed++) {
-      const meals = planWeek(catalogue, 4, 900, diet, seed);
-      assert.equal(new Set(meals).size, 7);
-      assert.ok(meals.every((id) => allowed(RECIPES.find((r) => r.id === id)!, diet)));
-      assert.ok(weekCost(catalogue, meals, 4) <= 900, `${diet}/${seed} is over budget`);
+  test(`${market.id}: seven distinct dinners, within budget and diet, priced consistently`, () => {
+    for (const diet of ["any", "no-red-meat", "vegetarian"] as const) {
+      for (let seed = 0; seed < 4; seed++) {
+        const meals = planWeek(catalogue, 4, market.budget.start, diet, seed);
+        assert.equal(new Set(meals).size, 7);
+        assert.ok(meals.every((id) => allowed(RECIPES.find((r) => r.id === id)!, diet)));
+        const list = shoppingList(meals, 4);
+        const split = basket(catalogue, list, stores);
+        assert.equal(split.unpriced.length, 0);
+        for (const line of split.lines) assert.ok(line.packs * line.offer.size >= line.needed - 1e-6);
+        assert.ok(split.total <= bestTwoShops(catalogue, list).total);
+        assert.ok(split.total <= bestOneShop(oneShop(catalogue, list)).total);
+        assert.ok(weekCost(catalogue, meals, 4) <= market.budget.start, `${diet}/${seed} costs ${weekCost(catalogue, meals, 4)}`);
+      }
     }
-  }
-});
+  });
+}
 
 test("share links round-trip and reject junk", () => {
-  const settings = { people: 3, budget: 800, diet: "any" as const, meals: planWeek(catalogue, 3, 800, "any"), have: ["oil"] };
+  const settings = { market: "us" as const, people: 3, budget: 90, diet: "any" as const, meals: planWeek(catalogues.us, 3, 90, "any"), have: ["oil"] };
   assert.deepEqual(decodeSettings(encodeSettings(settings)), settings);
   assert.equal(decodeSettings("d=any&m=nope"), null);
+  assert.equal(decodeSettings(encodeSettings(settings).replace("c=us", "c=__proto__")), null);
 });

@@ -1,25 +1,24 @@
-import { unstable_cache } from "next/cache";
-import snapshot from "@/data/snapshot.json";
+import gb from "@/data/snapshot-gb.json";
+import us from "@/data/snapshot-us.json";
+import za from "@/data/snapshot-za.json";
 import { fetchCatalogue } from "./fetchCatalogue";
+import type { MarketId } from "./markets";
 import type { Catalogue } from "./types";
 
-// Errors are not cached, so a failed refresh is retried on the next page render.
-const cached = unstable_cache(
-  async () => {
-    const key = process.env.AZLABS_API_KEY;
-    if (!key) throw new Error("AZLABS_API_KEY is not set");
-    return fetchCatalogue(key);
-  },
-  ["catalogue-v2"],
-  { revalidate: 6 * 60 * 60 },
-);
+const saved = { us, gb, za } as unknown as Record<MarketId, Catalogue>;
 
-/** Live prices, refreshed at most every six hours, with a bundled fallback. */
-export async function getCatalogue(): Promise<Catalogue> {
-  try {
-    return await cached();
-  } catch (error) {
-    console.warn("using saved prices:", (error as Error).message);
-    return { ...(snapshot as unknown as Catalogue), source: "saved" };
-  }
+/**
+ * Live prices with a bundled fallback. Each successful search is cached for six
+ * hours on its own, so a slow refresh fills in over the next one.
+ */
+export async function getCatalogue(market: MarketId): Promise<Catalogue> {
+  const fallback = { ...saved[market], source: "saved" as const };
+  const key = process.env.AZLABS_API_KEY;
+  if (!key) return fallback;
+  return fetchCatalogue(key, market, {
+    fallback,
+    init: { next: { revalidate: 6 * 60 * 60 } },
+    budgetMs: 25_000,
+    timeoutMs: 15_000,
+  });
 }

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { backend, backendAvailable, type SavedWeek } from "@/lib/backend";
-import { rand, when } from "@/lib/format";
+import { money, when } from "@/lib/format";
+import { localise, MARKETS } from "@/lib/markets";
 import { decodeSettings, encodeSettings, recipe, weekCost, type Settings } from "@/lib/plan";
 import type { Catalogue } from "@/lib/types";
 
@@ -16,6 +17,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 export function Saved({ catalogue, settings, total, onOpen }: Props) {
+  const market = MARKETS[catalogue.market];
   const [email, setEmail] = useState<string | null | undefined>(undefined);
   const [weeks, setWeeks] = useState<SavedWeek[]>([]);
   const [creating, setCreating] = useState(true);
@@ -101,20 +103,25 @@ export function Saved({ catalogue, settings, total, onOpen }: Props) {
             {weeks.map((week) => {
               const then = decodeSettings(week.settings);
               if (!then) return null;
-              const now = weekCost(catalogue, then.meals, then.people, then.have);
-              const change = now - week.total;
+              const where = MARKETS[then.market];
+              const here = then.market === market.id;
+              const change = here ? weekCost(catalogue, then.meals, then.people, then.have) - week.total : 0;
               return (
                 <li key={week.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                   <p>
-                    <strong>{when(week.created_at)}</strong> · {then.people} people · {rand(Number(week.total))}
-                    <span className="block text-muted">{then.meals.slice(0, 3).map((id) => recipe(id)!.name).join(", ")}…</span>
-                    <span className={change > 0.5 ? "text-error" : "text-save"}>
-                      {Math.abs(change) <= 0.5 ? "Same price today" : `${change > 0 ? "Up" : "Down"} ${rand(Math.abs(change))} today`}
-                    </span>
+                    <strong>{when(week.created_at, where)}</strong> · {where.label} · {then.people} people · {money(Number(week.total), where)}
+                    <span className="block text-muted">{then.meals.slice(0, 3).map((id) => localise(recipe(id)!.name, where)).join(", ")}…</span>
+                    {here && (
+                      <span className={change > 0.5 ? "text-error" : "text-save"}>
+                        {Math.abs(change) <= 0.5 ? "Same price today" : `${change > 0 ? "Up" : "Down"} ${money(Math.abs(change), where)} today`}
+                      </span>
+                    )}
                   </p>
                   <span className="flex gap-2">
-                    <button className="btn" onClick={() => onOpen(then)}>Open</button>
-                    <button className="btn text-muted" disabled={busy} aria-label={`Delete week saved ${when(week.created_at)}`}
+                    {here
+                      ? <button className="btn" onClick={() => onOpen(then)}>Open</button>
+                      : <a className="btn" href={`${where.path}?${week.settings}`}>Open</a>}
+                    <button className="btn text-muted" disabled={busy} aria-label={`Delete week saved ${when(week.created_at, where)}`}
                       onClick={() => act(() => backend().from("saved_weeks").delete().eq("id", week.id), "Deleted.")}>Delete</button>
                   </span>
                 </li>

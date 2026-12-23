@@ -5,11 +5,11 @@ import "./globals.css";
 const font = Google_Sans_Flex({ subsets: ["latin"], display: "swap", variable: "--font-google-sans" });
 
 const description =
-  "Plan seven dinners, set your budget, and see which Cape Town shop is cheapest using live supermarket prices.";
+  "Plan seven dinners, set your budget, and see which supermarket is cheapest, using real shelf prices in the US, UK and South Africa.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://basketwise.azlabs.ai"),
-  title: "Basketwise — a week of dinners, priced at four supermarkets",
+  title: "Basketwise — a week of dinners, priced at real supermarkets",
   description,
   openGraph: { title: "Basketwise", description, url: "/", siteName: "Basketwise", type: "website" },
 };
