@@ -12,8 +12,9 @@ export function Thumb({ src, alt = "", className = "size-12" }: { src?: string; 
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="size-full object-contain p-0.5"
           onError={() => setFailed(src)}
-          // An error before hydration fires no handler, so check once mounted.
-          ref={(img) => { if (img?.complete && img.naturalWidth === 0) setFailed(src); }} />
+          // An error before hydration fires no handler. Reloading fires it again. (A lazy image
+          // that has not started yet also looks empty here, so this must not mark it failed.)
+          ref={(img) => { if (img?.complete && img.naturalWidth === 0) img.setAttribute("src", src); }} />
       ) : (
         <span aria-hidden className="text-lg">🛒</span>
       )}
