@@ -17,7 +17,7 @@ export async function getCatalogue(market: MarketId): Promise<{ catalogue: Catal
     fallback,
     init: { next: { revalidate: 6 * 60 * 60 } },
     // Stays well inside the hosting gateway's time limit.
-    budgetMs: 16_000,
+    budgetMs: 12_000,
     timeoutMs: 8_000,
     concurrency: 6,
     onFailure: () => failures++,
