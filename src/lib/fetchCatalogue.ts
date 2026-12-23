@@ -13,6 +13,7 @@ type Options = {
   budgetMs?: number;
   timeoutMs?: number;
   onFailure?: () => void;
+  concurrency?: number;
 };
 
 /**
@@ -20,7 +21,7 @@ type Options = {
  * Searches run a few at a time: large bursts of live searches time out.
  */
 export async function fetchCatalogue(apiKey: string, marketId: MarketId, options: Options = {}): Promise<Catalogue> {
-  const { fallback, init, budgetMs = 5 * 60_000, timeoutMs = 25_000, onFailure } = options;
+  const { fallback, init, budgetMs = 5 * 60_000, timeoutMs = 25_000, onFailure, concurrency = 3 } = options;
   const market = MARKETS[marketId];
   const offers: Catalogue["offers"] = {};
   const stores = market.stores.map((s) => s.id).join(",");
@@ -56,7 +57,7 @@ export async function fetchCatalogue(apiKey: string, marketId: MarketId, options
     }
   }
 
-  await Promise.all(Array.from({ length: 3 }, worker));
+  await Promise.all(Array.from({ length: concurrency }, worker));
   Object.values(offers).forEach(dropOutliers);
 
   // Without a fallback a partial catalogue would silently distort totals.
