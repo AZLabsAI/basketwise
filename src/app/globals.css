@@ -1,26 +1,100 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --bg: #f4f5f8;
+  --card: #ffffff;
+  --ink: #1a1a1a;
+  --muted: #5b616e;
+  --line: rgba(0, 0, 0, 0.1);
+  --accent: #365dcc;
+  --on-accent: #ffffff;
+  --save: #146c34;
+  --save-bg: #e2f3e7;
+  --slip: #fffdf7;
+  --error: #b3261e;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #0b0c0f;
+    --card: #15161a;
+    --ink: #f5f6f8;
+    --muted: #a9b1c0;
+    --line: rgba(255, 255, 255, 0.14);
+    --accent: #8da8ff;
+    --on-accent: #0b0c0f;
+    --save: #81c995;
+    --save-bg: #12291a;
+    --slip: #191a1f;
+    --error: #f2b8b5;
   }
 }
 
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-save: var(--save);
+  --color-save-bg: var(--save-bg);
+  --color-slip: var(--slip);
+  --color-error: var(--error);
+  --font-sans: var(--font-google-sans), system-ui, sans-serif;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+@utility card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+
+@utility btn {
+  display: inline-flex;
+  min-height: 44px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  &:hover { border-color: var(--accent); }
+  &:disabled { cursor: default; opacity: 0.5; }
+}
+
+@utility field {
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 0 0.75rem;
+}
+
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Torn till-slip edge */
+.slip { background: var(--slip); border: 1px solid var(--line); border-bottom: 0; border-radius: 16px 16px 0 0; }
+.slip-edge {
+  height: 12px;
+  background: linear-gradient(-45deg, transparent 8px, var(--slip) 0) 0 0 / 16px 12px repeat-x,
+    linear-gradient(45deg, transparent 8px, var(--slip) 0) 0 0 / 16px 12px repeat-x;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flash { animation: flash 500ms ease-out; }
+  @keyframes flash { from { opacity: 0.25; transform: translateY(3px); } }
 }

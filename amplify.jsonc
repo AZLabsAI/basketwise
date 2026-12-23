@@ -1,0 +1,20 @@
+{
+  "name": "basketwise",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "pnpm install --frozen-lockfile",
+    "build": "pnpm exec adapter-nextjs",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "basketwise",
+      "emailAndPassword": {
+        "enabled": true
+      }
+    }
+  }
+}

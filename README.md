@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Basketwise
 
-## Getting Started
+Seven dinners, one budget, and the cheapest place in Cape Town to buy them.
 
-First, run the development server:
+**Live:** https://basketwise.azlabs.ai
+
+Set how many people you are feeding, your dinner budget and what you eat. Basketwise plans the week, builds the
+shopping list from live shelf prices at Pick n Pay, Checkers, Shoprite and Woolworths, shows the cheapest one-shop,
+two-shop and split baskets, and suggests swaps that save money. No account is needed; sign in to save weeks and see
+how their price moves.
+
+## How it works
+
+- `src/lib/ingredients.ts`: a fixed catalogue of ingredients, each with search terms and match rules.
+- `src/lib/fetchCatalogue.ts`: searches the [AZ Labs Grocery Data API](https://azlabs.ai) for that list only,
+  server-side, at most every six hours. Visitor traffic does not use API quota.
+- `src/lib/match.ts`: reads pack sizes, rejects wrong products and implausibly cheap listings.
+- `src/lib/plan.ts`: rounds to whole packs, compares shops, fits the week to the budget. Runs in the browser.
+- `src/data/snapshot.json`: saved prices used, and labelled as such, if the API is unavailable.
+- `migrations/`: the `saved_weeks` table with row level security.
+
+## Built on the new AWS Amplify
+
+Next.js 16 on Amplify hosting with Amplify's managed Postgres and email sign-in, on the Basic ($0) plan in
+`eu-west-1`. Built with a coding agent using the `aws-amplify` skill from the
+[Agent Toolkit for AWS](https://github.com/aws/agent-toolkit-for-aws); see [BUILD_LOG.md](BUILD_LOG.md).
+
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm test
+pnpm dev                       # uses the saved prices unless AZLABS_API_KEY is set
+aws amplifygen3 local run      # with sign-in and database (needs Docker)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Deploy
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+aws amplifygen3 var set AZLABS_API_KEY --secret -e preview -e production --region eu-west-1
+aws amplifygen3 deploy --region eu-west-1                  # preview
+aws amplifygen3 deploy -e production --region eu-west-1
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+MIT licence.
