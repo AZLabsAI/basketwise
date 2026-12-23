@@ -32,3 +32,5 @@ aws amplifygen3 domain add basketwise.azlabs.ai -e production --dns-type manual 
 - A basket endpoint's single best match can be the wrong product, so ingredients are searched and filtered.
 - Some listings are priced per kilogram while showing a pack weight.
 - A few listings are implausibly cheap (frozen hake at R20 for 450 g), so outliers are dropped.
+- US sizes come in ounces, pounds and gallons, and a per-pound price is not the price of one item.
+- A cold live search can take many seconds, so pages render from saved prices and never wait for it.

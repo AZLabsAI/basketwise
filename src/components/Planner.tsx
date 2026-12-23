@@ -45,9 +45,9 @@ export function Planner({ saved }: { saved: Catalogue }) {
   // A shared link wins over the default week. Read after mount so the server HTML matches.
   useEffect(() => {
     const shared = decodeSettings(window.location.search);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (shared?.market === market.id) {
       touched.current = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setAll(shared);
     }
     setReady(true);
@@ -262,6 +262,7 @@ export function Planner({ saved }: { saved: Catalogue }) {
           {catalogue.source === "live"
             ? `Prices fetched ${when(catalogue.fetchedAt, market)}.`
             : `${checking ? "Checking live prices. Showing" : "Live prices are unavailable, so these are"} prices saved ${when(catalogue.fetchedAt, market)}.`}{" "}
+          {catalogue.savedItems ? `${catalogue.savedItems} of ${market.ingredients.length} ingredients use prices saved ${when(saved.fetchedAt, market)}, because their search did not answer in time.` : ""}{" "}
           {market.where} Delivery fees, loyalty discounts, multi-buy deals and sales tax are not included.
           Product photos belong to their retailers. Check the label for allergens.
         </p>

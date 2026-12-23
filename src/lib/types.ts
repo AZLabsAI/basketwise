@@ -18,6 +18,8 @@ export type Catalogue = {
   fetchedAt: string;
   /** "live" was fetched by this server; "saved" is the bundled fallback. */
   source: "live" | "saved";
+  /** Ingredients still on saved prices because their search failed. */
+  savedItems?: number;
   /** ingredient id -> store id -> matching offers */
   offers: Record<string, Partial<Record<StoreId, Offer[]>>>;
 };

@@ -1,13 +1,18 @@
 # Basketwise
 
-Seven dinners, one budget, and the cheapest place in Cape Town to buy them.
+Seven dinners, one budget, and the cheapest place to buy them, in the US, UK or South Africa.
 
 **Live:** https://basketwise.azlabs.ai
 
 Set how many people you are feeding, your dinner budget and what you eat. Basketwise plans the week, builds the
-shopping list from live shelf prices at Pick n Pay, Checkers, Shoprite and Woolworths, shows the cheapest one-shop,
-two-shop and split baskets, and suggests swaps that save money. No account is needed; sign in to save weeks and see
-how their price moves.
+shopping list from real supermarket prices, compares one shop with splitting the list, and suggests swaps that save
+money. No account is needed; sign in to save weeks and see how their price moves.
+
+| Page | Currency | Shops |
+|---|---|---|
+| `/` | USD | Target, Whole Foods (Seattle) |
+| `/uk` | GBP | Tesco, Asda, ALDI, Morrisons |
+| `/za` | ZAR | Pick n Pay, Checkers, Shoprite, Woolworths |
 
 ## How it works
 
@@ -18,7 +23,7 @@ how their price moves.
   breaks a page.
 - `src/lib/match.ts`: reads pack sizes, rejects wrong products and implausibly cheap listings.
 - `src/lib/plan.ts`: rounds to whole packs, compares shops, fits the week to the budget. Runs in the browser.
-- `src/data/snapshot.json`: saved prices used, and labelled as such, if the API is unavailable.
+- `src/data/snapshot-*.json`: saved prices, shown first and labelled as such until live ones arrive.
 - `migrations/`: the `saved_weeks` table with row level security.
 
 ## Built on the new AWS Amplify

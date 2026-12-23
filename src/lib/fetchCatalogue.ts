@@ -66,5 +66,5 @@ export async function fetchCatalogue(apiKey: string, marketId: MarketId, options
     for (const id of failed) if (fallback.offers[id]) offers[id] = fallback.offers[id];
     if (failed.size > market.ingredients.length / 2) return { ...fallback, source: "saved" };
   }
-  return { market: marketId, fetchedAt: new Date().toISOString(), source: "live", offers };
+  return { market: marketId, fetchedAt: new Date().toISOString(), source: "live", offers, ...(failed.size && { savedItems: failed.size }) };
 }
