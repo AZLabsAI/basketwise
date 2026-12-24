@@ -11,6 +11,8 @@ export type Offer = {
   url: string;
   image?: string;
   promo?: string;
+  /** Set when the shelf price is per lb or per kg rather than for a fixed pack. */
+  byWeight?: "lb" | "kg";
 };
 
 export type Catalogue = {

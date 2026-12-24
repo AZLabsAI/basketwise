@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { amount, money } from "@/lib/format";
+import { byWeightUnit } from "@/lib/match";
 import { findStore, storeName, type Market } from "@/lib/markets";
-import type { Basket, ShopOption } from "@/lib/plan";
+import type { Basket, Line, ShopOption } from "@/lib/plan";
 import type { Mode } from "./Planner";
 import { Thumb } from "./Thumb";
 
@@ -50,13 +51,26 @@ export function Slip({ market, mode, onMode, chosen, view }: Props) {
   const name = (id: string) => storeName(market, id);
   // With only two shops, "two shops" already is the cheapest split.
   const tabs: [Mode, string, number][] = market.stores.length > 2
-    ? [["one", "One shop", view.one.total], ["two", "Two shops", view.two.total], ["split", "Cheapest", view.split.total]]
-    : [["one", "One shop", view.one.total], ["two", "Both shops", view.two.total]];
+    ? [["one", "Main shop", view.one.total], ["two", "Two shops", view.two.total], ["split", "Cheapest", view.split.total]]
+    : [["one", "Main shop", view.one.total], ["two", "Both shops", view.two.total]];
+  const compareTitle = market.stores.length === 2
+    ? "Compare both shops"
+    : market.stores.length === 4
+      ? "Compare the four shops"
+      : `Compare the ${market.stores.length} shops`;
   const leftover = chosen.lines.reduce((sum, l) => sum + l.leftover, 0);
+  const weight = (line: Line, unit: "lb" | "kg") =>
+    +(line.packs * line.offer.size / (unit === "lb" ? 453.6 : 1000)).toFixed(unit === "lb" ? 1 : 2);
+  const describe = (line: Line) => {
+    const unit = line.offer.byWeight ?? byWeightUnit(line.offer.name);
+    return unit
+      ? `about ${weight(line, unit)} ${unit} at ${cash(line.offer.price)}/${unit} ${line.offer.name}`
+      : `${line.packs} x ${line.offer.name}`;
+  };
 
   const copyList = async () => {
     const text = chosen.stores
-      .map((store) => [`*${name(store)}*`, ...chosen.lines.filter((l) => l.store === store).map((l) => `- ${l.packs} x ${l.offer.name} (${cash(l.cost)})`)].join("\n"))
+      .map((store) => [`*${name(store)}*`, ...chosen.lines.filter((l) => l.store === store).map((l) => `- ${describe(l)} (${cash(l.cost)})`)].join("\n"))
       .join("\n\n");
     try {
       await navigator.clipboard.writeText(`${text}\n\nTotal ${cash(chosen.total)}`);
@@ -79,7 +93,7 @@ export function Slip({ market, mode, onMode, chosen, view }: Props) {
           ))}
         </div>
         <p className="mt-3 text-sm text-muted">
-          {mode === "one" && `Mainly ${name(view.one.store)}${view.one.missing ? `, with ${view.one.missing} item${view.one.missing > 1 ? "s" : ""} it did not list bought elsewhere` : ""}.`}
+          {mode === "one" && `Main shop: ${name(view.one.store)}${view.one.missing ? ` with ${view.one.missing} item${view.one.missing > 1 ? "s" : ""} bought elsewhere` : ""}.`}
           {mode === "two" && `Split between ${view.two.stores.map(name).join(" and ")}.`}
           {mode === "split" && `Every item at its lowest price, across ${view.split.stores.length} shops.`}
         </p>
@@ -91,17 +105,32 @@ export function Slip({ market, mode, onMode, chosen, view }: Props) {
                 <StoreIdentity market={market} id={store} />
               </h3>
               <ul>
-                {chosen.lines.filter((l) => l.store === store).map((line) => (
-                  <li key={line.ingredient.id} className="flex items-start gap-3 py-1.5 text-sm">
-                    <Thumb src={line.offer.image} />
-                    <span className="min-w-0 flex-1">
-                      <span className="font-semibold">{line.packs} × </span>
-                      {line.offer.url ? <a className="underline decoration-line underline-offset-2 hover:decoration-accent" href={line.offer.url} target="_blank" rel="noopener noreferrer">{line.offer.name}</a> : line.offer.name}
-                      <span className="block text-xs text-muted">need {amount(line.needed, line.ingredient.unit, market)}{line.offer.promo ? ` · on offer: ${line.offer.promo}` : ""}</span>
-                    </span>
-                    <span className="tabular shrink-0 text-base font-semibold">{cash(line.cost)}</span>
-                  </li>
-                ))}
+                {chosen.lines.filter((l) => l.store === store).map((line) => {
+                  const unit = line.offer.byWeight ?? byWeightUnit(line.offer.name);
+                  const product = line.offer.url
+                    ? <a className="underline decoration-line underline-offset-2 hover:decoration-accent" href={line.offer.url} target="_blank" rel="noopener noreferrer">{line.offer.name}</a>
+                    : line.offer.name;
+                  return (
+                    <li key={line.ingredient.id} className="flex items-start gap-3 py-1.5 text-sm">
+                      <Thumb src={line.offer.image} />
+                      <span className="min-w-0 flex-1">
+                        {unit ? (
+                          <>
+                            <span className="block font-semibold">about {weight(line, unit)} {unit} at {cash(line.offer.price)}/{unit}</span>
+                            <span className="block text-xs text-muted">{product}</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-semibold">{line.packs} × </span>
+                            {product}
+                          </>
+                        )}
+                        <span className="block text-xs text-muted">need {amount(line.needed, line.ingredient.unit, market)}{line.offer.promo ? ` · on offer: ${line.offer.promo}` : ""}</span>
+                      </span>
+                      <span className="tabular shrink-0 text-base font-semibold">{cash(line.cost)}</span>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}
@@ -109,15 +138,20 @@ export function Slip({ market, mode, onMode, chosen, view }: Props) {
         </div>
 
         <div className="border-t-2 border-dashed border-line pt-3">
-          <p className="flex justify-between text-xl font-bold"><span>Total</span><span className="tabular">{cash(chosen.total)}</span></p>
+          <p className="flex items-baseline justify-between gap-3 text-xl font-bold">
+            <span className={mode === "one" && view.one.missing ? "text-base sm:text-xl" : undefined}>
+              {mode === "one" ? (view.one.missing ? "Main shop total (with fill-ins)" : "Main shop total") : "Total"}
+            </span>
+            <span className="tabular">{cash(chosen.total)}</span>
+          </p>
           <p className="text-xs text-muted">Includes about {cash(leftover)} of food left over for next week.</p>
           <button className="btn mt-3 w-full" onClick={copyList}>{copied ? "Copied ✓" : "Copy list"}</button>
         </div>
 
         <details className="mt-3 text-sm">
-          <summary className="min-h-11 cursor-pointer py-2 font-semibold">Compare the four shops</summary>
+          <summary className="min-h-11 cursor-pointer py-2 font-semibold">{compareTitle}</summary>
           <table className="w-full">
-            <thead><tr className="text-left text-xs text-muted"><th className="py-1 font-medium">Mainly at</th><th className="font-medium">Not listed</th><th className="text-right font-medium">Week total</th></tr></thead>
+            <thead><tr className="text-left text-xs text-muted"><th className="py-1 font-medium">Main shop</th><th className="font-medium" title="Items bought at another shop">Fill-ins</th><th className="text-right font-medium">Week total</th></tr></thead>
             <tbody>
               {view.options.map((o) => (
                 <tr key={o.store} className="border-t border-line">

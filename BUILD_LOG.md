@@ -33,4 +33,11 @@ aws amplifygen3 domain add basketwise.azlabs.ai -e production --dns-type manual 
 - Some listings are priced per kilogram while showing a pack weight.
 - A few listings are implausibly cheap (frozen hake at R20 for 450 g), so outliers are dropped.
 - US sizes come in ounces, pounds and gallons, and a per-pound price is not the price of one item.
-- A cold live search can take many seconds, so pages render from saved prices and never wait for it.
+- A cold live search can take many seconds, and many at once failed on the Amplify hosting log, so the app renders prices from a shared six-hour cache in Amplify Postgres (falling back to saved prices) and refreshes one small part at a time.
+
+## Price cache and photos
+
+- `migrations/20261224010000_price_cache.sql` adds the server-only `price_cache` table (RLS on, no browser grants). Each market's prices are stored in three parts.
+- Pages render cached live prices on the server; the browser only asks for newer prices when the cache is missing or over six hours old.
+- `scripts/photos.ts` saves small local copies of product photos under `public/p/`, so pictures appear from the site's own domain.
+- Store logos for all 10 stores are served from `public/stores/`.

@@ -109,7 +109,7 @@ export function weekCost(catalogue: Catalogue, meals: string[], people: number, 
   return bestTwoShops(catalogue, shoppingList(meals, people, have)).total;
 }
 
-/** Picks seven varied dinners, then swaps out the dearest until the week fits the budget. */
+/** Picks seven varied dinners, then swaps out the dearest to aim for the budget. */
 export function planWeek(catalogue: Catalogue, people: number, budget: number, diet: Diet, seed = 0, have: string[] = []): string[] {
   const pool = available(catalogue, diet).map((r) => r.id);
   if (pool.length < 7) return Array.from({ length: 7 }, (_, i) => pool[i % Math.max(pool.length, 1)] ?? RECIPES[0].id);

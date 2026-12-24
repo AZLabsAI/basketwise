@@ -31,8 +31,14 @@ test("reads metric, US and count pack sizes", () => {
 test("meat priced by weight uses the weight it is priced by", () => {
   const perKg = toOffer({ store: "checkers", name: "Chicken Thighs & Drumsticks Per KG (800g - 1000g)", price: 85 }, find("za", "chicken"));
   assert.equal(perKg?.size, 1000);
+  assert.equal(perKg?.byWeight, "kg");
   const perLb = toOffer({ store: "us_wholefoods", name: "Chicken Drumsticks", price: 3.99, size: "lb" }, find("us", "chicken"));
   assert.equal(perLb?.size, 453.6);
+  assert.equal(perLb?.byWeight, "lb");
+  const namedPerLb = toOffer({ store: "us_target", name: "Fresh Chicken Drumsticks - 1.4-2.2lbs - price per lb", price: 2.49, size: "lb" }, find("us", "chicken"));
+  assert.equal(namedPerLb?.byWeight, "lb");
+  const packed = toOffer({ store: "us_wholefoods", name: "Chicken Drumsticks 1 lb", price: 3.99 }, find("us", "chicken"));
+  assert.equal(packed?.byWeight, undefined);
   assert.equal(toOffer({ store: "checkers", name: "Lean Beef Mince (450g - 650g)", price: 180 }, find("za", "mince")), null);
 });
 

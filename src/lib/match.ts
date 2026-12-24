@@ -14,7 +14,9 @@ export type ApiProduct = {
 };
 
 // Grams or millilitres per written unit.
-const WEIGHT: Record<string, number> = { kg: 1000, g: 1, lb: 453.6, lbs: 453.6, oz: 28.35 };
+const POUND_GRAMS = 453.6;
+const KILO_GRAMS = 1000;
+const WEIGHT: Record<string, number> = { kg: 1000, g: 1, lb: POUND_GRAMS, lbs: POUND_GRAMS, oz: 28.35 };
 const VOLUME: Record<string, number> = { l: 1000, lt: 1000, litre: 1000, litres: 1000, ml: 1, "fl oz": 29.57, gal: 3785, gallon: 3785, pt: 473, pint: 568, pints: 568, qt: 946, oz: 29.57 };
 
 /** Reads a pack size such as "2 x 18-pack", "700 g", "1.5kg", "48 fl oz" or "4 pints". */
@@ -31,6 +33,17 @@ export function parseSize(text: string, unit: Unit): number | null {
   const m = new RegExp(`(?:(\\d+)\\s*x\\s*)?(\\d+(?:\\.\\d+)?)[\\s-]*(${names})\\b`, "i").exec(text);
   if (!m) return null;
   return (m[1] ? Number(m[1]) : 1) * Number(m[2]) * scale[m[3].toLowerCase()];
+}
+
+export type WeightUnit = "lb" | "kg";
+
+/** The weight unit when a product is sold at a price per lb or per kg. */
+export function byWeightUnit(name: string, size?: string | null): WeightUnit | undefined {
+  if (/\bper\s*kg\b|\/\s*kg\b/i.test(name)) return "kg";
+  if (/\bper\s*lb\b|\/\s*lb\b/i.test(name)) return "lb";
+  if (size && /^kg$/i.test(size)) return "kg";
+  if (size && /^lb$/i.test(size)) return "lb";
+  return undefined;
 }
 
 /** The pack size implied by the retailer's own unit price. */
@@ -62,16 +75,17 @@ export function toOffer(product: ApiProduct, ingredient: Ingredient): Offer | nu
   if (unit === "each" && /^lb$/i.test(product.size ?? "")) return null;
   if (!(product.price > 0)) return null;
 
-  const perKg = unit === "g" && /per kg/i.test(name);
+  const perKg = unit === "g" && /\bper\s*kg\b/i.test(name);
   // "1.4-2.2lbs" and "450g - 650g" packs have no fixed size.
   const range = /\d\s*(k?g|lbs?|oz)?\s*-\s*\d+(\.\d+)?\s*(k?g|lbs?|oz)\b/i.test(name);
   if (range && !perKg && !/lbs?\b|oz\b/i.test(name)) return null;
   // Sold by weight: the size is just "lb".
   const perPound = unit === "g" && /^lb$/i.test(product.size ?? "");
+  const byWeight = unit === "g" ? byWeightUnit(name, product.size) : undefined;
   const size = perKg
-    ? 1000
+    ? KILO_GRAMS
     : perPound
-      ? 453.6
+      ? POUND_GRAMS
       : range
         ? sizeFromUnitPrice(product, unit)
         : parseSize(name, unit) ?? parseSize(product.size ?? "", unit) ?? ingredient.eachSize ?? sizeFromUnitPrice(product, unit);
@@ -83,5 +97,6 @@ export function toOffer(product: ApiProduct, ingredient: Ingredient): Offer | nu
     url: product.url ?? "",
     image: product.imageUrl?.startsWith("https://") ? product.imageUrl : undefined,
     promo: product.promotions?.find((p) => !/R0\.00/.test(p)),
+    ...(byWeight && { byWeight }),
   };
 }

@@ -183,7 +183,7 @@ export function Planner({ initial, saved, fresh }: { initial: Catalogue; saved: 
         {difference >= 0
           ? `This week costs ${cash(chosen.total)}, ${cash(difference)} under budget.`
           : `This week costs ${cash(chosen.total)}, ${cash(-difference)} over budget. Try a swap below or raise the budget.`}
-        {saving > 1 && <span className="block text-sm font-normal">That is {cash(saving)} less than buying the same dinners mainly at {storeName(market, view.dearest.store)}.</span>}
+        {saving > 1 && <span className="block text-sm font-normal">That is {cash(saving)} less than buying the same dinners with {storeName(market, view.dearest.store)} as the main shop.</span>}
       </p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_420px]">
@@ -192,7 +192,7 @@ export function Planner({ initial, saved, fresh }: { initial: Catalogue; saved: 
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 id="week" className="text-2xl font-bold">Your week</h2>
               <div className="flex gap-2">
-                <button className="btn" onClick={() => replan({}, seed + 1)}>Shuffle</button>
+                <button className="btn" title="Aims to fit your budget" onClick={() => replan({}, seed + 1)}>Shuffle</button>
                 <button className="btn" onClick={share}>{copied ? "Link ready ✓" : "Share"}</button>
               </div>
             </div>

@@ -22,7 +22,7 @@ money. No account is needed; sign in to save weeks and see how their price moves
   Pages render the cached prices on the server and only ask for newer ones (`/api/prices/[market]/[part]`, three
   small requests in turn) when the cache is missing or over six hours old, so a slow price API never breaks a page.
 - `src/lib/match.ts`: reads pack sizes, rejects wrong products and implausibly cheap listings.
-- `src/lib/plan.ts`: rounds to whole packs, compares shops, fits the week to the budget. Runs in the browser.
+- `src/lib/plan.ts`: rounds to whole packs, compares shops, aims to fit the week to the budget. Runs in the browser.
 - `src/lib/priceCache.ts`: latest live prices per market and part, shared in the app's Amplify Postgres for six
   hours. A page request reads this cache and renders those prices into the HTML. Only a missing or stale part is
   fetched again, one server at a time, so visitors do not trigger fresh price loads.
