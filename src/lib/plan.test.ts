@@ -36,8 +36,15 @@ test("meat priced by weight uses the weight it is priced by", () => {
   assert.equal(toOffer({ store: "checkers", name: "Lean Beef Mince (450g - 650g)", price: 180 }, find("za", "mince")), null);
 });
 
-test("pork never gets into a basket", () => {
-  assert.equal(toOffer({ store: "us_target", name: "Baked Beans with Bacon - 28oz", price: 3 }, find("us", "bakedbeans")), null);
+test("wrong products and variants never get into a basket", () => {
+  const usBeans = find("us", "bakedbeans");
+  assert.equal(toOffer({ store: "us_target", name: "Baked Beans with Sausage - 28oz", price: 3 }, usBeans), null);
+  assert.ok(toOffer({ store: "us_target", name: "Original Baked Beans - 28oz", price: 3 }, usBeans));
+  for (const market of ["za", "gb"] as const) {
+    const mince = find(market, "mince");
+    assert.equal(toOffer({ store: "shop", name: "Lean Mince 500g", price: 90 }, mince), null);
+    assert.ok(toOffer({ store: "shop", name: "Lean Beef Mince 500g", price: 90 }, mince));
+  }
 });
 
 test("implausibly cheap listings are dropped", () => {

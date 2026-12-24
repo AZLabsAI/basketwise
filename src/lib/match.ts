@@ -42,8 +42,6 @@ function sizeFromUnitPrice({ price, unitPrice }: ApiProduct, unit: Unit): number
   return Math.round((price / unitPrice.value) * amount);
 }
 
-const PORK = /\bpork\b|bacon|\bham\b|\blard\b/i;
-
 /**
  * Drops prices far below what every other listing suggests, which are usually
  * catalogue errors. One wrong R20 pack would otherwise win the whole basket.
@@ -58,7 +56,7 @@ export function dropOutliers(byStore: Partial<Record<string, Offer[]>>): void {
 export function toOffer(product: ApiProduct, ingredient: Ingredient): Offer | null {
   const { name } = product;
   const { unit } = ingredient;
-  if (!ingredient.must.test(name) || ingredient.avoid?.test(name) || PORK.test(name)) return null;
+  if (!ingredient.must.test(name) || ingredient.avoid?.test(name)) return null;
   if (product.stockState === "out_of_stock") return null;
   // A per-pound price says nothing about the price of one whole item.
   if (unit === "each" && /^lb$/i.test(product.size ?? "")) return null;

@@ -11,7 +11,6 @@ export type Recipe = {
   steps: string;
 };
 
-// No recipe uses pork.
 export const RECIPES: Recipe[] = [
   { id: "chicken-curry", name: "Chicken curry and rice", blurb: "Potatoes soak up the sauce.", minutes: 50, kind: "meat", per: { chicken: 220, potatoes: 120, onions: 60, tinnedtomato: 100, curry: 4, oil: 10, rice: 90 }, steps: "Brown the chicken, soften onions with curry powder, add tomato and potatoes, simmer 35 minutes. Serve on rice." },
   { id: "chicken-tray", name: "One-tray roast chicken", blurb: "One pan, almost no washing up.", minutes: 55, kind: "meat", per: { chicken: 250, potatoes: 200, carrots: 80, butternut: 120, oil: 10 }, steps: "Toss everything in oil and salt, roast at 200°C for 45 minutes, turning once." },

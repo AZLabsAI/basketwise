@@ -161,7 +161,6 @@ export function Planner({ initial, saved, fresh }: { initial: Catalogue; saved: 
               <button key={id} aria-pressed={settings.diet === id} onClick={() => replan({ diet: id })} className={`btn ${settings.diet === id ? "border-accent bg-accent text-on-accent" : ""}`}>{label}</button>
             ))}
           </div>
-          <p className="mt-1 text-xs text-muted">No recipe uses pork.</p>
         </fieldset>
         <fieldset className="sm:col-span-3">
           <legend className="mb-1 text-sm font-semibold">Already in the cupboard</legend>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { amount, money } from "@/lib/format";
-import { storeName, type Market } from "@/lib/markets";
+import { findStore, storeName, type Market } from "@/lib/markets";
 import type { Basket, ShopOption } from "@/lib/plan";
 import type { Mode } from "./Planner";
 import { Thumb } from "./Thumb";
@@ -14,6 +14,35 @@ type Props = {
   chosen: Basket;
   view: { one: ShopOption; two: Basket; split: Basket; options: ShopOption[] };
 };
+
+/** A store's official logo on a white tile, with its name for screen readers or beside icon logos. */
+function StoreIdentity({ market, id }: { market: Market; id: string }) {
+  const [failed, setFailed] = useState(false);
+  const store = findStore(market, id);
+  const label = store?.name ?? id;
+  const logo = failed ? undefined : store?.logo;
+  const wordmark = Boolean(logo && store?.wordmark);
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className={wordmark
+          ? "inline-flex h-10 w-[144px] max-w-full shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-white px-2 shadow-sm"
+          : "inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-white p-0.5 shadow-sm"}
+      >
+        {logo ? (
+          // Local logo files are served by this site, so they need no image optimiser.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logo} alt="" width={wordmark ? 128 : 32} height={wordmark ? 28 : 32} onError={() => setFailed(true)}
+            className={wordmark ? "h-auto max-h-7 w-auto max-w-[128px] object-contain" : "size-full object-contain"} />
+        ) : (
+          <span className="text-base leading-none">🏪</span>
+        )}
+      </span>
+      {wordmark ? <span className="sr-only">{label}</span> : <span>{label}</span>}
+    </>
+  );
+}
 
 export function Slip({ market, mode, onMode, chosen, view }: Props) {
   const [copied, setCopied] = useState(false);
@@ -58,7 +87,9 @@ export function Slip({ market, mode, onMode, chosen, view }: Props) {
         <div className="mt-3 lg:max-h-[42vh] lg:overflow-y-auto" tabIndex={0} aria-label="Items">
           {chosen.stores.map((store) => (
             <div key={store} className="mb-3">
-              <h3 className="border-b border-dashed border-line pb-1 text-sm font-bold uppercase tracking-wide">{name(store)}</h3>
+              <h3 className="flex min-h-10 items-center gap-2.5 border-b border-dashed border-line pb-1.5 text-sm font-bold uppercase tracking-wide">
+                <StoreIdentity market={market} id={store} />
+              </h3>
               <ul>
                 {chosen.lines.filter((l) => l.store === store).map((line) => (
                   <li key={line.ingredient.id} className="flex items-start gap-3 py-1.5 text-sm">
@@ -90,9 +121,13 @@ export function Slip({ market, mode, onMode, chosen, view }: Props) {
             <tbody>
               {view.options.map((o) => (
                 <tr key={o.store} className="border-t border-line">
-                  <th scope="row" className="py-1.5 text-left font-medium">{name(o.store)}</th>
-                  <td className="tabular">{o.missing}</td>
-                  <td className="tabular text-right">{cash(o.total)}</td>
+                  <th scope="row" className="py-2 pr-2 text-left align-middle font-medium">
+                    <span className="flex items-center gap-2.5">
+                      <StoreIdentity market={market} id={o.store} />
+                    </span>
+                  </th>
+                  <td className="tabular align-middle">{o.missing}</td>
+                  <td className="tabular text-right align-middle">{cash(o.total)}</td>
                 </tr>
               ))}
             </tbody>
