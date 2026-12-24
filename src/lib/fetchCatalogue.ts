@@ -14,6 +14,8 @@ type Options = {
   timeoutMs?: number;
   onFailure?: () => void;
   concurrency?: number;
+  /** Only these ingredients. */
+  ids?: string[];
 };
 
 /**
@@ -21,11 +23,12 @@ type Options = {
  * Searches run a few at a time: large bursts of live searches time out.
  */
 export async function fetchCatalogue(apiKey: string, marketId: MarketId, options: Options = {}): Promise<Catalogue> {
-  const { fallback, init, budgetMs = 5 * 60_000, timeoutMs = 25_000, onFailure, concurrency = 3 } = options;
+  const { fallback, init, budgetMs = 5 * 60_000, timeoutMs = 25_000, onFailure, concurrency = 3, ids } = options;
   const market = MARKETS[marketId];
   const offers: Catalogue["offers"] = {};
   const stores = market.stores.map((s) => s.id).join(",");
-  const queue = market.ingredients.flatMap((item) => item.queries.map((query) => ({ item, query })));
+  const wanted = market.ingredients.filter((item) => !ids || ids.includes(item.id));
+  const queue = wanted.flatMap((item) => item.queries.map((query) => ({ item, query })));
   const failed = new Set<string>();
   const deadline = Date.now() + budgetMs;
 
@@ -65,7 +68,7 @@ export async function fetchCatalogue(apiKey: string, marketId: MarketId, options
     if (failed.size > 2) throw new Error(`${failed.size} ingredients could not be priced`);
   } else {
     for (const id of failed) if (fallback.offers[id]) offers[id] = fallback.offers[id];
-    if (failed.size > market.ingredients.length / 2) return { ...fallback, source: "saved" };
+    if (failed.size === wanted.length) return { ...fallback, source: "saved" };
   }
   return { market: marketId, fetchedAt: new Date().toISOString(), source: "live", offers, ...(failed.size && { savedItems: failed.size }) };
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { amount, money, when } from "@/lib/format";
+import { mergeParts, PARTS, type Part } from "@/lib/live";
 import { localise, MARKETS, storeName } from "@/lib/markets";
 import {
   available, basket, bestOneShop, bestTwoShops, decodeSettings, encodeSettings, oneShop, planWeek, recipe,
@@ -55,18 +56,23 @@ export function Planner({ saved }: { saved: Catalogue }) {
 
   useEffect(() => {
     const abort = new AbortController();
-    fetch(`/api/prices/${market.id}`, { signal: abort.signal })
-      .then((res) => (res.ok ? (res.json() as Promise<Catalogue>) : Promise.reject(new Error(`HTTP ${res.status}`))))
-      .then((live) => {
-        setCatalogue(live);
-        if (!touched.current) setAll((s) => ({ ...s, meals: planWeek(live, s.people, s.budget, s.diet, 0, s.have) }));
-        setChecking(false);
-      })
-      .catch(() => {
-        if (!abort.signal.aborted) setChecking(false);
-      });
+    const load = async () => {
+      const parts: (Part | null)[] = [];
+      // One after another, to go easy on the price API.
+      for (let i = 0; i < PARTS; i++) {
+        parts.push(await fetch(`/api/prices/${market.id}/${i}`, { signal: abort.signal })
+          .then((res) => (res.ok ? (res.json() as Promise<Part>) : null))
+          .catch(() => null));
+      }
+      if (abort.signal.aborted) return;
+      const live = mergeParts(saved, market.ingredients.map((i) => i.id), parts);
+      setCatalogue(live);
+      if (!touched.current) setAll((s) => ({ ...s, meals: planWeek(live, s.people, s.budget, s.diet, 0, s.have) }));
+      setChecking(false);
+    };
+    load();
     return () => abort.abort();
-  }, [market.id]);
+  }, [market, saved]);
 
   useEffect(() => {
     if (ready && touched.current) window.history.replaceState(null, "", `?${encodeSettings(settings)}`);

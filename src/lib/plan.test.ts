@@ -4,6 +4,7 @@ import gb from "../data/snapshot-gb.json" with { type: "json" };
 import us from "../data/snapshot-us.json" with { type: "json" };
 import za from "../data/snapshot-za.json" with { type: "json" };
 import { INGREDIENTS_BY_MARKET } from "./ingredients.ts";
+import { mergeParts, partIds, PARTS } from "./live.ts";
 import { MARKETS, type MarketId } from "./markets.ts";
 import { dropOutliers, parseSize, toOffer } from "./match.ts";
 import { available, basket, bestOneShop, bestTwoShops, decodeSettings, encodeSettings, oneShop, planWeek, shoppingList, weekCost } from "./plan.ts";
@@ -81,4 +82,15 @@ test("share links round-trip and reject junk", () => {
   assert.deepEqual(decodeSettings(encodeSettings(settings)), settings);
   assert.equal(decodeSettings("d=any&m=nope"), null);
   assert.equal(decodeSettings(encodeSettings(settings).replace("c=us", "c=__proto__")), null);
+});
+
+test("live parts cover every ingredient once, and a missing part is reported as saved", () => {
+  const ids = MARKETS.gb.ingredients.map((i) => i.id);
+  const all = Array.from({ length: PARTS }, (_, i) => partIds(ids, i));
+  assert.deepEqual(all.flat().sort(), [...ids].sort());
+  const part = { source: "live" as const, fetchedAt: "2030-01-01T00:00:00Z", offers: { [all[0][0]]: {} } };
+  const merged = mergeParts(catalogues.gb, ids, [part, null, null]);
+  assert.equal(merged.source, "live");
+  assert.equal(merged.savedItems, all[1].length + all[2].length);
+  assert.equal(mergeParts(catalogues.gb, ids, [null, null, null]), catalogues.gb);
 });
