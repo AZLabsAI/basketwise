@@ -1,5 +1,6 @@
 // Saves the fallback prices for each market, and prints the cheapest match per store.
 import { writeFileSync } from "node:fs";
+import { cachePhotos } from "./photos.ts";
 import { fetchCatalogue } from "../src/lib/fetchCatalogue.ts";
 import { MARKETS, type MarketId } from "../src/lib/markets.ts";
 
@@ -19,3 +20,4 @@ for (const id of wanted) {
   }
   writeFileSync(new URL(`../src/data/snapshot-${id}.json`, import.meta.url), JSON.stringify(catalogue));
 }
+await cachePhotos();

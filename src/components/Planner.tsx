@@ -21,9 +21,9 @@ const PANTRY = ["oil", "curry", "rice", "maize", "onions"];
 
 export type Mode = "one" | "two" | "split";
 
-export function Planner({ saved }: { saved: Catalogue }) {
-  const [catalogue, setCatalogue] = useState(saved);
-  const [checking, setChecking] = useState(true);
+export function Planner({ initial, saved, fresh }: { initial: Catalogue; saved: Catalogue; fresh: boolean }) {
+  const [catalogue, setCatalogue] = useState(initial);
+  const [checking, setChecking] = useState(!fresh);
   // Once someone has chosen anything, new prices must not reshuffle their week.
   const touched = useRef(false);
   const market = MARKETS[saved.market];
@@ -31,7 +31,7 @@ export function Planner({ saved }: { saved: Catalogue }) {
   const ingredients = useMemo(() => new Map(market.ingredients.map((i) => [i.id, i])), [market]);
   const [settings, setAll] = useState<Settings>(() => ({
     market: market.id, people: market.people, budget: market.budget.start, diet: "any", have: [],
-    meals: planWeek(saved, market.people, market.budget.start, "any"),
+    meals: planWeek(initial, market.people, market.budget.start, "any"),
   }));
   const setSettings = (next: Settings) => {
     touched.current = true;
@@ -54,7 +54,9 @@ export function Planner({ saved }: { saved: Catalogue }) {
     setReady(true);
   }, [market.id]);
 
+  // Fresh prices are already in the page. Only ask for newer ones when they are missing or over six hours old.
   useEffect(() => {
+    if (fresh) return;
     const abort = new AbortController();
     const load = async () => {
       const parts: (Part | null)[] = [];
@@ -72,7 +74,7 @@ export function Planner({ saved }: { saved: Catalogue }) {
     };
     load();
     return () => abort.abort();
-  }, [market, saved]);
+  }, [market, saved, fresh]);
 
   useEffect(() => {
     if (ready && touched.current) window.history.replaceState(null, "", `?${encodeSettings(settings)}`);
@@ -213,7 +215,7 @@ export function Planner({ saved }: { saved: Catalogue }) {
                         <span className="block text-sm text-muted">{localise(meal.blurb, market)} {meal.minutes} min.</span>
                         <span aria-hidden className="mt-2 flex gap-1.5">{photos.map((src) => <Thumb key={src} src={src} className="size-10 sm:size-12" />)}</span>
                       </span>
-                      <span className="tabular text-right text-sm font-semibold" title="What this dinner adds to the week's shop">
+                      <span className="tabular text-right text-base font-semibold" title="What this dinner adds to the week's shop">
                         +{money(cost, market, true)}
                         <span className="block text-xs font-normal text-muted">{open === slot ? "close" : "details"}</span>
                       </span>
@@ -266,7 +268,7 @@ export function Planner({ saved }: { saved: Catalogue }) {
       <footer className="mt-10 border-t border-line pt-4 text-sm text-muted">
         <p>
           {catalogue.source === "live"
-            ? `Prices fetched ${when(catalogue.fetchedAt, market)}.`
+            ? `Prices fetched ${when(catalogue.fetchedAt, market)}.${checking ? " Checking for newer prices." : ""}`
             : `${checking ? "Checking live prices. Showing" : "Live prices are unavailable, so these are"} prices saved ${when(catalogue.fetchedAt, market)}.`}{" "}
           {catalogue.savedItems ? `${catalogue.savedItems} of ${market.ingredients.length} ingredients use prices saved ${when(saved.fetchedAt, market)}, because their search did not answer in time.` : ""}{" "}
           {market.where} Delivery fees, loyalty discounts, multi-buy deals and sales tax are not included.

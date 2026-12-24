@@ -3,6 +3,9 @@ import type { Catalogue } from "./types.ts";
 /** Live prices are fetched in this many parts, one after another. */
 export const PARTS = 3;
 
+/** Live prices are reused for this long before a fresh set is fetched. */
+export const FRESH_MS = 6 * 60 * 60 * 1000;
+
 export type Part = Pick<Catalogue, "offers" | "fetchedAt" | "source" | "savedItems">;
 
 export const partIds = (ids: string[], part: number) => ids.filter((_, i) => i % PARTS === part);

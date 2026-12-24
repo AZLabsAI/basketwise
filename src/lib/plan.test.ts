@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import gb from "../data/snapshot-gb.json" with { type: "json" };
 import us from "../data/snapshot-us.json" with { type: "json" };
@@ -7,6 +9,7 @@ import { INGREDIENTS_BY_MARKET } from "./ingredients.ts";
 import { mergeParts, partIds, PARTS } from "./live.ts";
 import { MARKETS, type MarketId } from "./markets.ts";
 import { dropOutliers, parseSize, toOffer } from "./match.ts";
+import { localPhoto } from "./photos.ts";
 import { available, basket, bestOneShop, bestTwoShops, decodeSettings, encodeSettings, oneShop, planWeek, shoppingList, weekCost } from "./plan.ts";
 import { allowed, RECIPES } from "./recipes.ts";
 import type { Catalogue } from "./types.ts";
@@ -93,4 +96,23 @@ test("live parts cover every ingredient once, and a missing part is reported as 
   assert.equal(merged.source, "live");
   assert.equal(merged.savedItems, all[1].length + all[2].length);
   assert.equal(mergeParts(catalogues.gb, ids, [null, null, null]), catalogues.gb);
+});
+
+test("every saved product photo is a small local file", () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  let checked = 0;
+  for (const catalogue of Object.values(catalogues)) {
+    for (const byStore of Object.values(catalogue.offers)) {
+      for (const offers of Object.values(byStore)) {
+        for (const offer of offers ?? []) {
+          const local = localPhoto(offer.image);
+          assert.ok(local?.startsWith("/p/"), offer.image);
+          assert.ok(existsSync(`${root}/public${local}`), local);
+          checked++;
+        }
+      }
+    }
+  }
+  assert.ok(checked > 500, `only ${checked} photos checked`);
+  assert.equal(localPhoto(undefined), undefined);
 });

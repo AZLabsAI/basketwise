@@ -68,7 +68,7 @@ export function Slip({ market, mode, onMode, chosen, view }: Props) {
                       {line.offer.url ? <a className="underline decoration-line underline-offset-2 hover:decoration-accent" href={line.offer.url} target="_blank" rel="noopener noreferrer">{line.offer.name}</a> : line.offer.name}
                       <span className="block text-xs text-muted">need {amount(line.needed, line.ingredient.unit, market)}{line.offer.promo ? ` · on offer: ${line.offer.promo}` : ""}</span>
                     </span>
-                    <span className="tabular shrink-0">{cash(line.cost)}</span>
+                    <span className="tabular shrink-0 text-base font-semibold">{cash(line.cost)}</span>
                   </li>
                 ))}
               </ul>

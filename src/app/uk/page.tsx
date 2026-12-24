@@ -1,6 +1,12 @@
 import { Planner } from "@/components/Planner";
 import { savedCatalogue } from "@/lib/saved";
+import { displayCatalogue } from "@/lib/serverCatalogue";
 
-export default function Page() {
-  return <Planner saved={savedCatalogue("gb")} />;
+// Rendered per request so the page starts with the latest cached prices, not a build-time snapshot.
+export const dynamic = "force-dynamic";
+
+export default async function Page() {
+  const saved = savedCatalogue("gb");
+  const { catalogue, fresh } = await displayCatalogue("gb", saved);
+  return <Planner initial={catalogue} saved={saved} fresh={fresh} />;
 }
