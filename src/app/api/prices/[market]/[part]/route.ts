@@ -14,7 +14,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ mar
   }
   const { catalogue, complete } = await getPart(market as MarketId, index);
   return Response.json(catalogue, {
-    // A complete part is shared by every visitor for six hours. Otherwise ask again soon.
+    // Lets a CDN keep a complete part for six hours. Amplify did not do so in testing, so
+    // what protects the API quota is the six-hour cache on each search.
     headers: { "Cache-Control": `public, max-age=0, s-maxage=${complete ? 21600 : 60}, stale-while-revalidate=21600` },
   });
 }

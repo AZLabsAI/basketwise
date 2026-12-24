@@ -18,7 +18,7 @@ money. No account is needed; sign in to save weeks and see how their price moves
 
 - `src/lib/ingredients.ts`: a fixed catalogue of ingredients, each with search terms and match rules.
 - `src/lib/fetchCatalogue.ts`: searches the [AZ Labs Grocery Data API](https://azlabs.ai) for that list only,
-  server-side. Searches and complete price lists are cached for six hours, which keeps visitor traffic from using much API quota.
+  server-side. Each search is cached for six hours by the app server, which limits how much API quota visitor traffic uses.
   Pages render from saved prices and fetch live ones afterwards (`/api/prices/[market]/[part]`, three small requests in turn), so a slow price API never
   breaks a page.
 - `src/lib/match.ts`: reads pack sizes, rejects wrong products and implausibly cheap listings.
